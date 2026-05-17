@@ -1,0 +1,14 @@
+{
+    "name": "airline-system",
+    "builds": [
+      {
+        "src": "package.json",
+        "use": "@vercel/static-build"
+      }
+    ],
+    "routes": [
+      { "handle": "filesystem" },
+      { "src": "/(.*)", "dest": "/" }
+    ],
+    "outputDirectory": "dist"
+}

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Chat Hub Test Client</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for better layout and appearance */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .chat-container {
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .input-group label {
+            font-weight: bold;
+            color: #333;
+        }
+        .input-group input, .input-group select, .input-group textarea {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .button-group button {
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .button-group button.connect {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+        }
+        .button-group button.connect:disabled {
+             background-color: #a5d6a7;
+             cursor: not-allowed;
+        }
+         .button-group button.disconnect {
+            background-color: #f44336;
+            color: white;
+            border: none;
+        }
+        .button-group button.disconnect:disabled {
+             background-color: #ef9a9a;
+             cursor: not-allowed;
+        }
+        .button-group button.action {
+            background-color: #2196F3;
+            color: white;
+            border: none;
+        }
+         .button-group button.action:disabled {
+             background-color: #90caf9;
+             cursor: not-allowed;
+        }
+        .button-group button:hover:not(:disabled) {
+            opacity: 0.9;
+        }
+        .messages-box {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            background-color: #eef;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .message {
+            padding: 8px 12px;
+            border-radius: 8px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .message.customer {
+            background-color: #dcf8c6; /* Light green */
+            align-self: flex-end;
+        }
+         .message.admin, .message.employee { /* Style for Admin and Employee messages */
+            background-color: #bbdefb; /* Light blue */
+            align-self: flex-start;
+        }
+        .message .sender {
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+         .message .timestamp {
+            font-size: 0.7em;
+            color: #666;
+            margin-top: 4px;
+            text-align: right;
+         }
+         .status-message {
+             font-style: italic;
+             color: #555;
+             text-align: center;
+             font-size: 0.9em;
+         }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <h1 class="text-2xl font-bold text-center text-gray-800">Support Chat Test Client</h1>
+
+        <div class="input-group">
+            <label for="hubUrl">SignalR Hub URL:</label>
+            <input type="text" id="hubUrl" value="/chatHub">
+        </div>
+
+         <div class="input-group">
+            <label for="userId">Simulated User ID:</label>
+            <input type="number" id="userId" value="1">
+        </div>
+
+        <div class="input-group">
+            <label for="userRole">Simulated User Role:</label>
+            <select id="userRole">
+                <option value="Customer">Customer</option>
+                <option value="Admin">Admin</option>
+            </select>
+        </div>
+
+
+        <div class="button-group">
+            <button id="connectButton" class="connect">Connect</button>
+            <button id="disconnectButton" class="disconnect" disabled>Disconnect</button>
+             <button id="sendTestMessageButton" class="action">Send Global Test Message</button>
+        </div>
+
+        <hr class="my-4">
+
+        <div class="input-group">
+            <label for="ticketId">Ticket ID:</label>
+            <input type="number" id="ticketId" value="1">
+        </div>
+
+         <div class="button-group">
+            <button id="joinTicketButton" class="action" disabled>Join Chat (Ticket)</button>
+            <button id="leaveTicketButton" class="action" disabled>Leave Chat (Ticket)</button>
+        </div>
+
+         <hr class="my-4">
+
+         <div class="input-group">
+            <label for="chatId">Chat ID (Auto-populated after joining):</label>
+            <input type="number" id="chatId" disabled>
+        </div>
+
+        <div class="input-group">
+            <label for="messageInput">Message:</label>
+            <textarea id="messageInput" rows="3" placeholder="Enter your message..."></textarea>
+        </div>
+
+        <div class="button-group">
+            <button id="sendMessageButton" class="action" disabled>Send Message</button>
+        </div>
+
+        <hr class="my-4">
+
+        <h2 class="text-xl font-semibold text-gray-800">Messages</h2>
+        <div id="messagesList" class="messages-box">
+            </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+
+    <script>
+        const hubUrlInput = document.getElementById('hubUrl');
+        const userIdInput = document.getElementById('userId');
+        const userRoleSelect = document.getElementById('userRole');
+        const connectButton = document.getElementById('connectButton');
+        const disconnectButton = document.getElementById('disconnectButton');
+        const sendTestMessageButton = document.getElementById('sendTestMessageButton');
+        const ticketIdInput = document.getElementById('ticketId');
+        const joinTicketButton = document.getElementById('joinTicketButton');
+        const leaveTicketButton = document.getElementById('leaveTicketButton');
+        const chatIdInput = document.getElementById('chatId');
+        const messageInput = document.getElementById('messageInput');
+        const sendMessageButton = document.getElementById('sendMessageButton');
+        const messagesList = document.getElementById('messagesList');
+
+        let connection = null;
+        let currentChatId = null; // To keep track of the currently joined chat
+
+        // Function to append messages to the display area
+        function appendMessage(senderName, senderType, message, timestamp, isStatus = false) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message');
+            if (isStatus) {
+                messageElement.classList.add('status-message');
+                messageElement.textContent = message;
+            } else {
+                // Use senderType for CSS class (e.g., 'customer', 'admin', 'employee')
+                messageElement.classList.add(senderType.toLowerCase());
+                const senderSpan = document.createElement('div');
+                senderSpan.classList.add('sender');
+                senderSpan.textContent = `${senderName} (${senderType})`;
+
+                const textSpan = document.createElement('div');
+                textSpan.textContent = message;
+
+                const timestampSpan = document.createElement('div');
+                timestampSpan.classList.add('timestamp');
+                timestampSpan.textContent = new Date(timestamp).toLocaleTimeString(); // Format time
+
+                messageElement.appendChild(senderSpan);
+                messageElement.appendChild(textSpan);
+                messageElement.appendChild(timestampSpan);
+            }
+            messagesList.appendChild(messageElement);
+            messagesList.scrollTop = messagesList.scrollHeight; // Auto-scroll to the latest message
+        }
+
+        // Function to update button states
+        function updateButtonStates(isConnected) {
+            connectButton.disabled = isConnected;
+            disconnectButton.disabled = !isConnected;
+            sendTestMessageButton.disabled = !isConnected;
+            joinTicketButton.disabled = !isConnected;
+            // Can only leave/send if connected AND a chat ID is known (meaning you've joined)
+            leaveTicketButton.disabled = !isConnected || currentChatId === null;
+            sendMessageButton.disabled = !isConnected || currentChatId === null;
+            chatIdInput.disabled = true; // Chat ID is set by the system after joining/creating
+        }
+
+        // --- SignalR Connection Logic ---
+        connectButton.addEventListener('click', async () => {
+            const hubUrl = hubUrlInput.value;
+            const userId = userIdInput.value;
+            const userRole = userRoleSelect.value;
+
+            // *** MODIFIED FOR TESTING WITHOUT AUTH (INSECURE!) ***
+            // Pass userId and userRole as query parameters for the server to read
+            const connectionUrl = `${hubUrl}?userId=${userId}&userRole=${userRole}`;
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl(connectionUrl)
+                .configureLogging(signalR.LogLevel.Information) // Optional: Add logging
+                .build();
+            // *** END MODIFIED ***
+
+
+            // --- Register Hub Event Handlers ---
+            connection.on("ReceiveMessage", (messageData) => {
+                console.log("Received message:", messageData);
+                // Check if the received message is for the currently joined chat
+                if (messageData.chatId === currentChatId) {
+                     appendMessage(messageData.senderName, messageData.senderType, messageData.message, messageData.timestamp);
+                } else {
+                     console.log(`Received message for chat ${messageData.chatId}, but currently in chat ${currentChatId}. Ignoring.`);
+                }
+            });
+
+            connection.on("ReceiveError", (errorMessage) => {
+                console.error("Received error:", errorMessage);
+                appendMessage("System", "Error", errorMessage, new Date(), true);
+            });
+
+            connection.on("ChatClaimed", (data) => {
+                console.log("Chat claimed:", data);
+                 // Check if the claimed chat is the one we are in
+                 if (data.chatId === currentChatId) {
+                    appendMessage("System", "Status", `Chat claimed by Admin ${data.adminName || data.adminId}.`, new Date(), true);
+                 }
+            });
+
+            connection.on("TicketStatusUpdated", (newStatus) => {
+                 console.log("Ticket status updated:", newStatus);
+                 // This event is sent to the ticket group, so it's for the current chat
+                 appendMessage("System", "Status", `Ticket status updated to: ${newStatus}`, new Date(), true);
+            });
+
+             connection.on("ReceiveTestMessage", (message) => {
+                 console.log("Received test message:", message);
+                 appendMessage("System", "Test", message, new Date(), true);
+             });
+
+             connection.on("ReceiveHistoricalMessages", (messages) => {
+                 console.log("Received historical messages:", messages);
+                 if (messages.length > 0) {
+                      appendMessage("System", "Status", `Loading historical messages...`, new Date(), true);
+                      messages.forEach(msg => {
+                          appendMessage(msg.senderName, msg.senderType, msg.message, msg.timestamp);
+                      });
+                 } else {
+                      appendMessage("System", "Status", `No historical messages found.`, new Date(), true);
+                 }
+
+             });
+
+             // --- New Event: Server confirms Chat ID after Join ---
+             // This is a better approach than assuming ChatId == TicketId
+             connection.on("ChatJoinedConfirmation", (chatId) => {
+                 console.log(`Server confirmed joined Chat ID: ${chatId}`);
+                 currentChatId = chatId; // Set the official chat ID received from the server
+                 chatIdInput.value = currentChatId; // Display it
+                 updateButtonStates(true); // Update button states now that we have the chatId
+                 appendMessage("System", "Status", `Successfully joined chat (Chat ID: ${chatId}).`, new Date(), true);
+
+                 // Optional: Now that we have the chatId, request historical messages
+                 // if your server implements the history loading logic on the Hub side
+                 // connection.invoke("LoadChatHistory", chatId); // You would need a LoadChatHistory method in your Hub
+             });
+
+
+            // --- Handle Connection States ---
+            connection.onclose(async (error) => {
+                console.log("Connection closed due to error:", error);
+                appendMessage("System", "Status", `Connection closed.`, new Date(), true);
+                updateButtonStates(false);
+                currentChatId = null; // Reset chat ID on disconnect
+                chatIdInput.value = ''; // Clear chat ID input
+                // Optional: Implement reconnection logic here if desired
+            });
+
+            async function start() {
+                try {
+                    await connection.start();
+                    console.log("SignalR Connected.");
+                    // Don't set currentChatId or update buttons until ChatJoinedConfirmation
+                    appendMessage("System", "Status", "Connection established. Ready to join a chat.", new Date(), true);
+                    updateButtonStates(false); // Keep send/leave disabled until chat is joined
+                    connectButton.disabled = true; // Disable connect button once connected
+                    disconnectButton.disabled = false; // Enable disconnect
+                    sendTestMessageButton.disabled = false; // Enable global test message
+                    joinTicketButton.disabled = false; // Enable join
+                } catch (err) {
+                    console.error("SignalR Connection Error: ", err);
+                    appendMessage("System", "Error", `Connection failed: ${err.message}`, new Date(), true);
+                    // Optional: Retry connection after a delay
+                    // setTimeout(start, 5000);
+                }
+            }
+
+            // Start the connection
+            start();
+        });
+
+        disconnectButton.addEventListener('click', async () => {
+            if (connection) {
+                try {
+                     if (currentChatId !== null) {
+                         // Attempt to leave the chat group gracefully before disconnecting
+                         const ticketId = ticketIdInput.value; // Need ticketId to leave group
+                         if (ticketId) {
+                              await connection.invoke("LeaveChat", parseInt(ticketId));
+                              console.log(`Attempted to leave chat group ${ticketId}`);
+                         }
+                     }
+                    await connection.stop();
+                    console.log("SignalR Disconnected.");
+                    appendMessage("System", "Status", "Connection disconnected.", new Date(), true);
+                    updateButtonStates(false);
+                    currentChatId = null; // Reset chat ID on disconnect
+                    chatIdInput.value = ''; // Clear chat ID input
+                } catch (err) {
+                     console.error("Error during disconnection:", err);
+                     appendMessage("System", "Error", `Error during disconnection: ${err.message}`, new Date(), true);
+                }
+            }
+        });
+
+        // --- Hub Method Calls ---
+        joinTicketButton.addEventListener('click', async () => {
+            const ticketId = ticketIdInput.value;
+            if (!ticketId) {
+                alert("Please enter a Ticket ID.");
+                return;
+            }
+            if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                try {
+                    // Call the JoinChat method on the server
+                    await connection.invoke("JoinChat", parseInt(ticketId));
+                    console.log(`Attempted to join chat for Ticket ID ${ticketId}`);
+                    appendMessage("System", "Status", `Requesting to join chat for Ticket ID ${ticketId}...`, new Date(), true);
+                    // The server will send back "ChatJoinedConfirmation" with the actual chatId
+                    // The client will wait for that confirmation before enabling send/leave buttons.
+
+                } catch (err) {
+                    console.error("Error joining chat:", err);
+                    appendMessage("System", "Error", `Failed to join chat: ${err.message}`, new Date(), true);
+                }
+            } else {
+                appendMessage("System", "Error", "Not connected to the hub.", new Date(), true);
+            }
+        });
+
+        leaveTicketButton.addEventListener('click', async () => {
+             const ticketId = ticketIdInput.value; // Use the ticket ID to leave the group
+             if (!ticketId || currentChatId === null) {
+                 alert("Please enter a Ticket ID and ensure you have joined a chat.");
+                 return;
+             }
+            if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                 try {
+                     // Call the LeaveChat method on the server
+                     await connection.invoke("LeaveChat", parseInt(ticketId));
+                     console.log(`Attempted to leave chat for Ticket ID ${ticketId}`);
+                     appendMessage("System", "Status", `Leaving chat for Ticket ID ${ticketId}...`, new Date(), true);
+                     currentChatId = null; // Reset chat ID
+                     chatIdInput.value = ''; // Clear chat ID input
+                     updateButtonStates(true); // Update button states after leaving
+                 } catch (err) {
+                     console.error("Error leaving chat:", err);
+                     appendMessage("System", "Error", `Failed to leave chat: ${err.message}`, new Date(), true);
+                 }
+            } else {
+                 appendMessage("System", "Error", "Not connected or not in a chat.", new Date(), true);
+            }
+        });
+
+
+        sendMessageButton.addEventListener('click', async () => {
+            const message = messageInput.value;
+            if (!message) {
+                alert("Please enter a message.");
+                return;
+            }
+            // Ensure we have a valid chat ID before sending
+            if (connection && connection.state === signalR.HubConnectionState.Connected && currentChatId !== null) {
+                try {
+                    // Call the SendChatMessage method on the server
+                    await connection.invoke("SendChatMessage", currentChatId, message);
+                    console.log(`Attempted to send message to Chat ID ${currentChatId}: "${message}"`);
+                    messageInput.value = ''; // Clear the input field after sending
+                } catch (err) {
+                    console.error("Error sending message:", err);
+                    appendMessage("System", "Error", `Failed to send message: ${err.message}`, new Date(), true);
+                }
+            } else {
+                appendMessage("System", "Error", "Not connected or no chat joined.", new Date(), true);
+            }
+        });
+
+         sendTestMessageButton.addEventListener('click', async () => {
+             const message = "This is a global test message!";
+             if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                 try {
+                     // Call the SendGlobalTestMessage method on the server
+                     await connection.invoke("SendGlobalTestMessage", message);
+                     console.log(`Attempted to send global test message: "${message}"`);
+                 } catch (err) {
+                     console.error("Error sending test message:", err);
+                     appendMessage("System", "Error", `Failed to send test message: ${err.message}`, new Date(), true);
+                 }
+             } else {
+                 appendMessage("System", "Error", "Not connected to the hub.", new Date(), true);
+             }
+         });
+
+
+        // Initial button state
+        updateButtonStates(false);
+
+        // Optional: Attempt to connect automatically on page load
+        // connectButton.click();
+
+    </script>
+
+</body>
+</html>
